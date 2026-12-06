@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentence Scramble</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning game, calm and crisp
+   IDEA Korean 원고지 manuscript paper and a red name seal: you set words into the grid, the seal stamps the day
+   PICTURE the board itself: a row of manuscript cells you fill with paper word tiles
+   COLOUR white ground, ink black, seal vermilion band, functional green for correct
+   TYPE Gowun Batang for Korean tiles and titles, IBM Plex Sans KR for interface
+   LAYOUT one centred column up to 600px: red band with title and seal, hint, board, tray, controls, result, archive */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141519);--ink:light-dark(#17181c,#f0eee8);--muted:light-dark(#5d6068,#a6a9b0);--seal:light-dark(#c4321f,#d94a35);--paper:light-dark(#fbfaf6,#1f2127);--edge:light-dark(#d8d3c8,#3a3d46);--grid:light-dark(#e9b9b0,#5a3631);--ok:light-dark(#2b8a56,#46b677);--okbg:light-dark(#e3f4ea,#173826);--bad:light-dark(#9a9ca3,#5b5e66);--panel:light-dark(#f6f4ef,#1b1d22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.ko{font-family:"Gowun Batang","Nanum Myeongjo","Apple SD Gothic Neo",serif}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--seal);color:#fff}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:22px 20px}
+.top h1{margin:0;font-size:clamp(30px,7vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:700}
+.top p{margin:4px 0 0;font-size:15px;opacity:.92}
+.seal{flex:none;width:76px;height:76px;border:3px solid #fff;border-radius:8px;display:grid;place-items:center;text-align:center;line-height:1.05;transform:rotate(-4deg)}
+.seal b{display:block;font-size:28px}
+.seal span{font-size:13px}
+.test{background:var(--panel);border-bottom:1px solid var(--edge);font-size:13px;color:var(--muted)}
+.test .wrap{padding-block:7px}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1 class="ko">문장 맞추기</h1>
+      <p>Sentence Scramble · a daily Korean word-order puzzle</p>
+    </div>
+    <div class="seal ko" aria-label="Puzzle number"><div><b id="sealNum">1</b><span id="sealDate">12.06</span></div></div>
+  </div>
+</header>
+<div class="test"><div class="wrap">Test build: all puzzles are unlocked in the list at the bottom.</div></div>
+
+<style>
+.hint{padding-top:22px}
+.kind{font-size:13px;font-weight:600;color:var(--seal)}
+.en{margin:2px 0 0;font-size:19px;line-height:1.35;font-weight:500}
+.board{margin-top:18px;padding:14px;border:1px solid var(--grid);border-radius:6px;background:linear-gradient(var(--grid),var(--grid)) 0 50%/100% 0 no-repeat}
+.slots{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.slot{min-width:62px;height:54px;padding:0 12px;border:1.5px dashed var(--grid);border-radius:4px;background:transparent;font-size:19px;cursor:pointer;display:grid;place-items:center}
+.slot.filled{border:1.5px solid var(--edge);border-bottom-width:3px;background:var(--paper)}
+.slot.lock{border-color:var(--ok);background:var(--okbg);color:var(--ink);cursor:default}
+.punct{font-size:24px;padding:0 2px;color:var(--muted)}
+.dots{display:flex;gap:6px;align-items:center;margin:14px 0 0;font-size:13px;color:var(--muted)}
+.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--seal)}
+.dot.used{background:var(--seal)}
+.tray{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;min-height:58px}
+.tile{height:54px;padding:0 16px;border:1.5px solid var(--edge);border-bottom-width:3px;border-radius:4px;background:var(--paper);font-size:20px;cursor:pointer;transition:transform .12s}
+.tile:active{transform:translateY(2px)}
+.tray .empty{font-size:14px;color:var(--muted);align-self:center}
+.ctrl{display:flex;gap:10px;margin-top:18px}
+.btn{min-height:48px;padding:0 22px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;font-weight:600;cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg);flex:1}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.hist{margin-top:14px;display:grid;gap:4px}
+.hrow{display:flex;gap:4px}
+.sq{width:16px;height:16px;border-radius:3px;background:var(--bad)}
+.sq.g{background:var(--ok)}
+.msg{min-height:22px;margin-top:10px;font-size:14px;color:var(--muted)}
+</style>
+<main class="wrap">
+  <section class="hint">
+    <div class="kind" id="kind">Sentence</div>
+    <p class="en" id="en"></p>
+  </section>
+  <section class="board" aria-label="Your answer">
+    <div class="slots" id="slots"></div>
+  </section>
+  <div class="dots" id="dots"></div>
+  <div class="tray" id="tray" aria-label="Word tiles"></div>
+  <div class="ctrl">
+    <button class="btn main" id="check" type="button">Check</button>
+    <button class="btn" id="clear" type="button">Clear</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+  <div class="hist" id="hist" aria-hidden="true"></div>
+
+<style>
+.result{margin-top:22px;padding:20px;border-radius:8px;background:var(--panel);border-top:4px solid var(--seal)}
+.result h2{margin:0;font-size:22px;line-height:1.2}
+.full{margin:12px 0 2px;font-size:clamp(22px,5.4vw,28px);line-height:1.3;font-weight:700}
+.fullen{margin:0;color:var(--muted)}
+.gloss{display:flex;flex-wrap:wrap;gap:8px 14px;margin:16px 0 0;padding:0;list-style:none}
+.gloss li{display:grid;font-size:13px;color:var(--muted)}
+.gloss li b{font-size:17px;color:var(--ink);font-weight:700}
+.note{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--edge);font-size:15px}
+.also{margin:12px 0 0;font-size:15px}
+.also span{display:block;font-size:17px}
+.mc{margin-top:18px;padding-top:16px;border-top:1px solid var(--edge)}
+.mc h3{margin:0 0 10px;font-size:17px}
+.opt{display:block;width:100%;text-align:left;min-height:48px;margin-top:8px;padding:10px 14px;border:1.5px solid var(--edge);border-radius:6px;background:var(--bg);cursor:pointer}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.wrong{border-color:var(--seal);text-decoration:line-through}
+.share{margin-top:18px;padding-top:16px;border-top:1px solid var(--edge)}
+.share pre{margin:10px 0 0;padding:12px;background:var(--bg);border:1px solid var(--edge);border-radius:6px;font:15px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;user-select:all}
+.next{margin-top:12px;font-size:14px;color:var(--muted)}
+</style>
+  <section id="result" hidden></section>
+
+<style>
+.how{margin-top:28px;border-top:1px solid var(--edge);padding-top:14px}
+.how summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.how ol{margin:4px 0 0;padding-left:20px;font-size:15px}
+.arch{margin:22px 0 40px}
+.arch h2{font-size:17px;margin:0 0 10px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.chip{min-height:52px;border:1.5px solid var(--edge);border-radius:6px;background:var(--bg);cursor:pointer;display:grid;line-height:1.15;padding:6px 4px;font-size:13px;color:var(--muted)}
+.chip b{font-size:16px;color:var(--ink)}
+.chip.on{border-color:var(--seal);box-shadow:inset 0 0 0 1px var(--seal)}
+.chip.won b{color:var(--ok)}
+.chip.lost b{color:var(--seal)}
+</style>
+  <details class="how">
+    <summary>How to play</summary>
+    <ol>
+      <li>Tap the tiles to put the Korean words in order. Tap a placed word to send it back.</li>
+      <li>Press Check. Words in the right place turn green and stay; the rest return to the tray.</li>
+      <li>You have 5 checks. Some sentences have more than one correct order, and any of them counts.</li>
+      <li>On proverb days, pick what the proverb means once you've built it.</li>
+    </ol>
+  </details>
+  <section class="arch">
+    <h2>All puzzles</h2>
+    <div class="chips" id="chips"></div>
+  </section>
+</main>
+
+<script>
+{
+const P=[
+{t:'s',en:'Yesterday I watched a movie with a friend.',p:'.',a:['저는 어제 친구와 같이 영화를 봤어요','어제 저는 친구와 같이 영화를 봤어요','저는 친구와 같이 어제 영화를 봤어요'],g:['I (topic)','yesterday','with a friend','together','movie','watched'],n:'와/과 같이 means "together with". Time words like 어제 can go first or after the topic, but the verb always comes last.'},
+{t:'s',en:'On the weekend I bought fruit at the market.',p:'.',a:['주말에 시장에서 과일을 샀어요','시장에서 주말에 과일을 샀어요'],g:['on the weekend','at the market','fruit','bought'],n:'에 marks a time (주말에); 에서 marks where an action happens. Buying happens at the market, so 시장에서.'},
+{t:'s',en:"I'll wait in front of the subway station at nine tomorrow morning.",p:'.',a:['내일 아침 아홉 시에 지하철역 앞에서 기다릴게요','지하철역 앞에서 내일 아침 아홉 시에 기다릴게요'],g:['tomorrow','morning','nine',"o'clock (at)",'subway station','in front of',"I'll wait"],n:'-(으)ㄹ게요 is a promise to the listener: "I\'ll do it". Hours use native Korean numbers: 아홉 시, not 구 시.'},
+{t:'p',en:'Literally: "Birds hear daytime words, mice hear night words."',p:'.',a:['낮말은 새가 듣고 밤말은 쥐가 듣는다'],g:['daytime words','birds','hear, and','night words','mice','hear'],n:'Like "the walls have ears". -고 joins two clauses. Proverbs use the plain -는다 form, not -요.',q:['Work hard day and night','Someone is always listening, so watch what you say','Animals are wiser than people','Rest when it gets dark'],r:1},
+{t:'s',en:'It was raining, so I went out with an umbrella.',p:'.',a:['비가 와서 우산을 가지고 나갔어요'],g:['rain','came, so','umbrella','taking','went out'],n:'In Korean, rain "comes": 비가 오다. -아서/어서 gives a reason, so 와서 = "because it came". 가지고 나가다 = take something out with you.'},
+{t:'s',en:"It's been a year since I started learning Korean.",p:'.',a:['한국어를 배운 지 일 년이 됐어요'],g:['Korean','learned','since','one','year','has become'],n:'-(으)ㄴ 지 + time + 되다 = "it has been (time) since…". Years use Sino-Korean numbers: 일 년, 이 년.'},
+{t:'p',en:'Literally: "Going words must be kind for coming words to be kind."',p:'.',a:['가는 말이 고와야 오는 말이 곱다'],g:['going','words','only if kind','coming','words','are kind'],n:'-아야/어야 means "only if". 곱다 (fine, kind) becomes 고와 before -아야, because it is a ㅂ-irregular word.',q:['A fast horse arrives first','Speak kindly and you will be spoken to kindly','Always say goodbye politely','Words matter more than actions'],r:1},
+{t:'s',en:'Is there a good restaurant near here?',p:'?',a:['이 근처에 맛있는 식당이 있어요','맛있는 식당이 이 근처에 있어요'],g:['this','nearby','tasty','restaurant','is there'],n:'있어요 means both "there is" and "is there?"; only the rising tone (or the ?) makes it a question. 맛있는 describes 식당.'},
+{t:'s',en:'If you have time, do you want to get coffee together?',p:'?',a:['시간이 있으면 같이 커피 마실래요','시간이 있으면 커피 같이 마실래요'],g:['time','if (you) have','together','coffee','want to drink?'],n:'-(으)면 = "if". -(으)ㄹ래요? is a friendly invitation: "want to…?" In speech, particles are often dropped: 커피(를).'},
+{t:'s',en:'After finishing all my homework, I played games.',p:'.',a:['숙제를 다 끝내고 나서 게임을 했어요'],g:['homework','all','finish and','after','games','did'],n:'-고 나서 = "after doing". 다 before a verb means "completely". Games are "done" in Korean: 게임을 하다.'},
+{t:'p',en:'Literally: "A three-year-old\'s habit lasts until eighty."',p:'.',a:['세 살 버릇 여든까지 간다'],g:['three','years old','habit','until eighty','goes'],n:'Like "old habits die hard", but about childhood. 여든 is the native Korean word for 80, and 살 counts age with native numbers.',q:['Children learn faster than adults','Habits formed young last a lifetime','Always respect your elders',"It's never too late to start"],r:1},
+{t:'s',en:'The kimchi my mother made is the most delicious.',p:'.',a:['어머니께서 만들어 주신 김치가 제일 맛있어요'],g:['mother (honorific)','make','for me (honorific)','kimchi','the most','is tasty'],n:'께서 is the honorific form of 이/가, and 주신 adds -시- for respect. -아/어 주다 = do something for someone.'},
+{t:'s',en:"The roads are so jammed, I think I'll be late for my appointment.",p:'.',a:['길이 너무 막혀서 약속에 늦을 것 같아요'],g:['road','so','blocked, so','for the appointment','be late','thing','seems'],n:'-(으)ㄹ 것 같아요 = "I think it will…". Heavy traffic is the road being blocked: 길이 막히다.'},
+{t:'p',en:'Literally: "When whales fight, the shrimp\'s back bursts."',p:'.',a:['고래 싸움에 새우 등 터진다'],g:['whale','in a fight','shrimp','back','bursts'],n:'Often said of Korea itself, caught between bigger powers. Nouns stack without particles here: 새우 등 = the shrimp\'s back.',q:['Big problems start small','The sea has room for everyone','Bystanders get hurt when the powerful fight','Even the strong need allies'],r:2}
+];
+const MAXC=5,KEY='ss-v1',DAY=864e5;
+const START=new Date(2026,11,6);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayN=()=>{const d=new Date();return Math.max(0,Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-START)/DAY))};
+const dateOf=n=>new Date(START.getFullYear(),START.getMonth(),START.getDate()+n);
+const md=d=>String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');
+let store={};
+try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+let S=null,TODAY=todayN();
+
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
+function deal(p,n){
+  const words=p.a[0].split(' ');const r=rng(n*7919+101);let out=[];
+  for(let k=0;k<30;k++){
+    out=words.slice();
+    for(let i=out.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+    if(!p.a.includes(out.join(' ')))break;
+  }
+  return out.map((x,id)=>({id,x}));
+}
+function init(n){
+  const p=P[n%P.length];
+  const len=p.a[0].split(' ').length;
+  S={n,p,tray:deal(p,n),slots:Array(len).fill(null),locked:Array(len).fill(false),rows:[],done:false,won:false,answer:null,mc:null,msg:''};
+  const rec=store[n];
+  if(rec&&Array.isArray(rec.g)){for(const g of rec.g){place(g);check(true)}S.mc=Number.isInteger(rec.mc)?rec.mc:null}
+  render();
+}
+function place(g){
+  S.slots.forEach((t,i)=>{if(t&&!S.locked[i]){S.tray.push(t);S.slots[i]=null}});
+  g.forEach((w,i)=>{if(S.locked[i])return;const k=S.tray.findIndex(t=>t.x===w);if(k>-1){S.slots[i]=S.tray.splice(k,1)[0]}});
+}
+function check(replay){
+  if(S.done||S.slots.some(t=>!t))return;
+  const guess=S.slots.map(t=>t.x);
+  const all=S.p.a.map(s=>s.split(' '));
+  let cands=all.filter(a=>a.every((w,i)=>!S.locked[i]||w===guess[i]));
+  if(!cands.length)cands=all;
+  let best=cands[0],bm=-1;
+  for(const a of cands){const m=a.filter((w,i)=>w===guess[i]).length;if(m>bm){bm=m;best=a}}
+  const row=guess.map((w,i)=>w===best[i]);
+  S.rows.push(row);
+  row.forEach((ok,i)=>{if(ok)S.locked[i]=true;else{S.tray.push(S.slots[i]);S.slots[i]=null}});
+  if(row.every(Boolean)){S.done=true;S.won=true;S.answer=guess.join(' ')}
+  else if(S.rows.length>=MAXC){S.done=true;S.won=false;S.answer=S.p.a[0];S.slots=S.p.a[0].split(' ').map((x,id)=>({id:100+id,x}));S.locked=S.slots.map(()=>true);S.tray=[]}
+  else{const g=row.filter(Boolean).length;S.msg=g+' of '+row.length+' in place. '+(MAXC-S.rows.length)+' checks left.'}
+  if(!replay){const rec=store[S.n]||{g:[]};rec.g=(rec.g||[]).concat([guess]);rec.mc=S.mc;store[S.n]=rec;save()}
+}
+function shareText(){
+  const p=S.p;let t='문장 맞추기 #'+(S.n+1)+' · '+(S.won?S.rows.length:'X')+'/'+MAXC+'\n';
+  t+=S.rows.map(r=>r.map(b=>b?'🟩':'⬜').join('')).join('\n');
+  if(p.t==='p'&&S.mc!==null)t+='\n뜻 '+(S.mc===p.r?'✅':'❌');
+  return t;
+}
+function render(){
+  const p=S.p;
+  $('sealNum').textContent=S.n+1;
+  $('sealDate').textContent=md(dateOf(S.n));
+  $('kind').textContent=p.t==='p'?'Proverb · 속담':'Sentence';
+  $('en').textContent=p.en;
+  $('slots').innerHTML=S.slots.map((t,i)=>'<button type="button" class="slot ko'+(t?' filled':'')+(S.locked[i]?' lock':'')+'" data-i="'+i+'" aria-label="'+(t?esc(t.x):'Empty space '+(i+1))+'">'+(t?esc(t.x):'')+'</button>').join('')+'<span class="punct ko">'+esc(p.p)+'</span>';
+  $('tray').innerHTML=S.tray.length?S.tray.map(t=>'<button type="button" class="tile ko" data-id="'+t.id+'">'+esc(t.x)+'</button>').join(''):(S.done?'':'<span class="empty">All words placed. Press Check.</span>');
+  $('dots').innerHTML=Array.from({length:MAXC},(_,i)=>'<span class="dot'+(i<S.rows.length?' used':'')+'"></span>').join('')+'<span>&nbsp;'+(MAXC-S.rows.length)+' checks left</span>';
+  $('check').disabled=S.done||S.slots.some(t=>!t);
+  $('clear').disabled=S.done||!S.slots.some((t,i)=>t&&!S.locked[i]);
+  $('msg').textContent=S.done?'':S.msg;
+  $('hist').innerHTML=S.rows.map(r=>'<div class="hrow">'+r.map(b=>'<span class="sq'+(b?' g':'')+'"></span>').join('')+'</div>').join('');
+  renderResult();
+  renderChips();
+}
+function renderResult(){
+  const el=$('result'),p=S.p;
+  if(!S.done){el.hidden=true;el.innerHTML='';return}
+  const gm={};p.a[0].split(' ').forEach((w,i)=>{gm[w]=p.g[i]});
+  const words=S.answer.split(' ');
+  const others=p.a.filter(a=>a!==S.answer);
+  let h='<div class="result"><h2>'+(S.won?'Solved in '+S.rows.length+' check'+(S.rows.length>1?'s':''):'Out of checks. Here it is:')+'</h2>';
+  h+='<p class="full ko">'+esc(S.answer+p.p)+'</p>';
+  if(p.t==='s')h+='<p class="fullen">'+esc(p.en)+'</p>';
+  h+='<ul class="gloss">'+words.map(w=>'<li><b class="ko">'+esc(w)+'</b>'+esc(gm[w]||'')+'</li>').join('')+'</ul>';
+  if(others.length)h+='<p class="also">'+(S.won?'Also correct:':'Other correct orders:')+others.map(a=>'<span class="ko">'+esc(a+p.p)+'</span>').join('')+'</p>';
+  if(p.t==='p'){
+    h+='<div class="mc"><h3>What does it mean?</h3>'+p.q.map((o,i)=>{let c='';if(S.mc!==null){if(i===p.r)c=' right';else if(i===S.mc)c=' wrong'}return '<button type="button" class="opt'+c+'" data-o="'+i+'"'+(S.mc!==null?' disabled':'')+'>'+esc(o)+'</button>'}).join('')+'</div>';
+  }
+  if(p.t==='s'||S.mc!==null)h+='<p class="note">'+esc(p.n)+'</p>';
+  if(p.t==='s'||S.mc!==null){
+    h+='<div class="share"><button type="button" class="btn main" id="copy">Copy result</button><pre id="stext">'+esc(shareText())+'</pre>';
+    if(S.n===TODAY)h+='<p class="next">Next puzzle in <b id="cd"></b></p>';
+    h+='</div>';
+  }
+  el.innerHTML=h+'</div>';el.hidden=false;tick();
+}
+function renderChips(){
+  const last=Math.max(P.length-1,TODAY);let h='';
+  for(let n=0;n<=last;n++){
+    const r=store[n];let st='',lab='new';
+    if(r&&r.g&&r.g.length){const pz=P[n%P.length];const fin=r.g[r.g.length-1].join(' ');
+      if(pz.a.includes(fin)){st=' won';lab='solved ✓'}else if(r.g.length>=MAXC){st=' lost';lab='missed'}else lab='started'}
+    h+='<button type="button" class="chip'+st+(n===S.n?' on':'')+'" data-n="'+n+'"><b>#'+(n+1)+'</b>'+(n===TODAY?'today':md(dateOf(n)))+' · '+lab+'</button>';
+  }
+  $('chips').innerHTML=h;
+}
+function tick(){
+  const el=$('cd');if(!el)return;
+  const d=new Date(),nx=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);
+  let s=Math.max(0,Math.floor((nx-d)/1000));
+  const hh=String(Math.floor(s/3600)).padStart(2,'0'),mm=String(Math.floor(s%3600/60)).padStart(2,'0'),ss=String(s%60).padStart(2,'0');
+  el.textContent=hh+':'+mm+':'+ss;
+  if(todayN()!==TODAY){TODAY=todayN()}
+}
+setInterval(tick,1000);
+
+$('tray').addEventListener('click',e=>{
+  const b=e.target.closest('.tile');if(!b||S.done)return;
+  const k=S.tray.findIndex(t=>t.id===Number(b.dataset.id));const i=S.slots.findIndex(t=>!t);
+  if(k<0||i<0)return;S.slots[i]=S.tray.splice(k,1)[0];S.msg='';render();
+});
+$('slots').addEventListener('click',e=>{
+  const b=e.target.closest('.slot');if(!b||S.done)return;
+  const i=Number(b.dataset.i);if(S.locked[i]||!S.slots[i])return;
+  S.tray.push(S.slots[i]);S.slots[i]=null;render();
+});
+$('check').addEventListener('click',()=>{check(false);render();if(S.done)$('result').scrollIntoView({behavior:'smooth',block:'start'})});
+$('clear').addEventListener('click',()=>{S.slots.forEach((t,i)=>{if(t&&!S.locked[i]){S.tray.push(t);S.slots[i]=null}});render()});
+$('result').addEventListener('click',e=>{
+  const o=e.target.closest('.opt');
+  if(o&&S.mc===null){S.mc=Number(o.dataset.o);const rec=store[S.n]||{g:[]};rec.mc=S.mc;store[S.n]=rec;save();renderResult();return}
+  if(e.target.closest('#copy')){
+    const t=shareText(),btn=$('copy');
+    const ok=()=>{btn.textContent='Copied'};
+    const fail=()=>{btn.textContent='Select the text below to copy';const r=document.createRange();r.selectNodeContents($('stext'));const s=getSelection();s.removeAllRanges();s.addRange(r)};
+    try{navigator.clipboard.writeText(t).then(ok,fail)}catch(err){fail()}
+  }
+});
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;init(Number(c.dataset.n));window.scrollTo({top:0,behavior:'smooth'})});
+
+window.claude?.hot?.snapshot?.(()=>({store}));
+const start=d=>{if(d&&d.store&&typeof d.store==='object')store=d.store;init(TODAY)};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
